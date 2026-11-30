@@ -1651,8 +1651,9 @@ class Component extends DCLogic {
         if (dy < -2 && lb.top - r.top > 8) { arStepAt = n1; e.stopImmediatePropagation(); return true; }
       }
       if (full && zoomed && grOn && isM() && layer !== window && !atAr()) { const lb = layer.getBoundingClientRect(), r = ar.getBoundingClientRect(); layer.scrollTop += r.height > lb.bottom - lb.top + 8 ? r.bottom - lb.bottom : r.top - lb.top; }
-      if (full && !isM() && !atAr() && !(layer === window ? document.documentElement : layer)._hardLock) { const lb = layer === window ? { top: 0 } : layer.getBoundingClientRect(), d = ar.getBoundingClientRect().top - lb.top; if (Math.abs(d) < innerHeight * 0.3) { if (layer === window) window.scrollTo(0, scrollY + d); else layer.scrollTop += d; } } /* desktop: if a trackpad's glide nudged the panels a few px off, set them straight again */
-      if (!full || !atAr()) { if (full && !isM() && e.type === 'wheel') { e.preventDefault(); e.stopImmediatePropagation(); return true; } return false; } /* desktop: once the panels have taken over, nothing scrolls the page underneath them */
+      const d0 = full && !isM() ? ar.getBoundingClientRect().top - (layer === window ? 0 : layer.getBoundingClientRect().top) : 0;
+      if (full && !isM() && dy >= 0 && d0 < -8 && d0 > -innerHeight * 0.3 && !(layer === window ? document.documentElement : layer)._hardLock) { if (layer === window) window.scrollTo(0, scrollY + d0); else layer.scrollTop += d0; } /* desktop: if a trackpad's glide carried the page past the panels, set them straight again (scrolling back up is always free) */
+      if (!full || !atAr()) { if (full && !isM() && e.type === 'wheel' && dy >= 0 && d0 < 8) { e.preventDefault(); e.stopImmediatePropagation(); return true; } return false; }
       const now = performance.now(), dir = dy > 2 ? 1 : dy < -2 ? -1 : 0, f = dir > 0 ? nextDown() : dir < 0 ? nextUp() : null;
       if (!f) { if (dir > 0 || now - sLock < LOCK || (dir === 0 && zoomed && e.type === 'wheel')) { e.preventDefault(); e.stopImmediatePropagation(); return true; } return false; } /* while the panels are up, a trackpad's tiny nudges never drift the page */
       e.preventDefault(); e.stopImmediatePropagation();
