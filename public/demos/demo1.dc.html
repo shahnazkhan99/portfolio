@@ -1101,19 +1101,21 @@ class Component extends DCLogic {
   follow() {
     this._idle = 0;
     if (this._raf) return;
-    const step = () => {
+    this._sTs = null; this._sy = null;
+    const step = (now) => {
       const sc = this.q('[data-scroller]');
       if (!sc) { this._raf = null; return; }
       if (this._snapScroll) { this._snapScroll = false; this._glideReq = false; this._glide = null; this._lastTs = null; sc.scrollTop = this.scrollTarget(sc); }
       if (this._paused || this._scrubbing) { this._raf = null; return; }
       const tgt = this.scrollTarget(sc);
-      const y = sc.scrollTop;
+      const y0 = sc.scrollTop, y = (this._sy != null && Math.abs(this._sy - y0) < 2) ? this._sy : y0;
+      const t1 = now || performance.now(), dt = this._sTs == null ? 16.667 : Math.min(64, Math.max(4, t1 - this._sTs)); this._sTs = t1;
       const d = tgt - y;
       if (Math.abs(d) <= 1) {
-        if (d) sc.scrollTop = tgt;
+        if (d) sc.scrollTop = tgt; this._sy = tgt;
         this._idle = (this._idle || 0) + 1;
       } else {
-        sc.scrollTop = y + Math.sign(d) * Math.max(1, Math.abs(d) * 0.08);
+        this._sy = y + Math.sign(d) * Math.min(Math.abs(d), Math.max(0.5, Math.abs(d) * (1 - Math.pow(0.92, dt / 16.667)))); sc.scrollTop = this._sy; /* same soft glide at any screen refresh rate (Mac ProMotion runs 120fps), and smooth even where the browser rounds scroll positions */
         this._idle = 0;
       }
       if (this._idle > 60) { this._raf = null; return; }

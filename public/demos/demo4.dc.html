@@ -50,7 +50,7 @@ button{font-family:inherit;cursor:pointer}
 [data-tipon="1"] .pvWord{animation:pvWord 5.6s ease-in-out 1.2s infinite}[data-tipon="1"] .pvSent{animation:pvSent 5.6s ease-in-out 1.2s infinite}[data-tipon="1"] .pvPara{animation:pvPara 5.6s ease-in-out 1.2s infinite}
 .pvFinger{position:absolute;left:50%;top:55%;width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:rgba(20,20,19,.2);border:2px solid rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(20,20,19,.18);opacity:0;pointer-events:none}
 [data-tipon="1"] .pvFinger{animation:pvFinger 5.6s cubic-bezier(.22,1,.36,1) 1.2s infinite}
-.pvChip{background-color:#FFFFFF;color:#87867F;height:26px;padding:0 10px;display:inline-flex;align-items:center;border-radius:13px;border:1px solid rgba(31,30,29,.12);font-size:12px;font-weight:600;white-space:nowrap}
+.pvChips{width:100%;min-width:0}.pvChip{background-color:#FFFFFF;color:#87867F;height:26px;padding:0 calc(var(--pvFs,12px) * .8);display:inline-flex;align-items:center;border-radius:13px;border:1px solid rgba(31,30,29,.12);font-size:var(--pvFs,12px);font-weight:600;white-space:nowrap;flex:none}
 [data-tipon="1"] .pvChip1{animation:pvChip1 5.6s ease-in-out 1.2s infinite}[data-tipon="1"] .pvChip2{animation:pvChip2 5.6s ease-in-out 1.2s infinite}[data-tipon="1"] .pvChip3{animation:pvChip3 5.6s ease-in-out 1.2s infinite}
 .artHand{transform-box:view-box;animation:artHand 2.6s cubic-bezier(.45,0,.2,1) infinite}
 .artTaps{transform-box:view-box;transform-origin:49px 66px;animation:artTaps 2.6s ease-out infinite}
@@ -464,7 +464,7 @@ button{font-family:inherit;cursor:pointer}
         <!-- the same word, tapped again and again -->
         <div style="margin-top: 16px; flex: 1; min-height: 0; border-radius: 18px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20,20,19,0.05), 0 6px 18px rgba(20,20,19,0.04); padding: 18px 18px 16px 18px; display: flex; flex-direction: column; justify-content: center; gap: 18px; opacity: {{tip2Op}}; transform: translateY({{tip2Y}}px); transition: opacity 600ms ease 420ms, transform 800ms cubic-bezier(.22,1,.36,1) 420ms">
           <p style="margin: 0; font-family: 'Anthropic Serif', Georgia, 'Times New Roman', Times, serif; font-size: 17px; line-height: 28px; color: #141413"><span class="pv pvPara">Long-press any word to select it. </span><span class="pv pvSent">Each tap on that same </span><span class="pv pvWord" style="position: relative">word<span class="pvFinger"></span></span><span class="pv pvSent"> grows it, first to the sentence, then the paragraph. </span><span class="pv pvPara">So you’ll need the handles a lot less.</span></p>
-          <div style="display: flex; gap: 6px">
+          <div class="pvChips" style="display: flex; gap: 6px">
             <span class="pvChip pvChip1">Hold · word</span>
             <span class="pvChip pvChip2">Tap · sentence</span>
             <span class="pvChip pvChip3">Tap · paragraph</span>
@@ -863,6 +863,7 @@ class Component extends DCLogic {
 
   // ---------- lifecycle ----------
   componentDidMount() {
+    { const fit = () => { const row = document.querySelector('.pvChips'); if (!row) return; let fs = 12; row.style.setProperty('--pvFs', fs + 'px'); while (row.scrollWidth > row.clientWidth + 1 && fs > 9) { fs -= 0.5; row.style.setProperty('--pvFs', fs + 'px'); } }; fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); setTimeout(fit, 900); window.addEventListener('resize', fit); } /* the three pills always fit inside the card, whatever font the device draws them with */
     window.__dcPeek = () => { clearTimeout(this._peekT); if (!(this.state || {}).scrubPeek) this.setState({ scrubPeek: true }); this._peekT = setTimeout(() => this.setState({ scrubPeek: false }), 3200); }; /* the page calls this when the demo is tapped on a phone */
     this._t = [];
     this._q = [];
@@ -1161,19 +1162,21 @@ class Component extends DCLogic {
   follow() {
     this._idle = 0;
     if (this._raf) return;
-    const step = () => {
+    this._sTs = null; this._sy = null;
+    const step = (now) => {
       const sc = this.q('[data-scroller]');
       if (!sc) { this._raf = null; return; }
       if (this._snapScroll) { this._snapScroll = false; this._glideReq = false; this._glide = null; this._lastTs = null; sc.scrollTop = this.scrollTarget(sc); }
       if (this._paused || this._scrubbing) { this._raf = null; return; }
       const tgt = this.scrollTarget(sc);
-      const y = sc.scrollTop;
+      const y0 = sc.scrollTop, y = (this._sy != null && Math.abs(this._sy - y0) < 2) ? this._sy : y0;
+      const t1 = now || performance.now(), dt = this._sTs == null ? 16.667 : Math.min(64, Math.max(4, t1 - this._sTs)); this._sTs = t1;
       const d = tgt - y;
       if (Math.abs(d) <= 1) {
-        if (d) sc.scrollTop = tgt;
+        if (d) sc.scrollTop = tgt; this._sy = tgt;
         this._idle = (this._idle || 0) + 1;
       } else {
-        sc.scrollTop = y + Math.sign(d) * Math.max(1, Math.abs(d) * 0.08);
+        this._sy = y + Math.sign(d) * Math.min(Math.abs(d), Math.max(0.5, Math.abs(d) * (1 - Math.pow(0.92, dt / 16.667)))); sc.scrollTop = this._sy;
         this._idle = 0;
       }
       if (this._idle > 60) { this._raf = null; return; }
